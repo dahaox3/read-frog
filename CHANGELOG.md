@@ -1,5 +1,13 @@
 # @read-frog/extension
 
+## 1.63.2
+
+### Patch Changes
+
+- [#2616](https://github.com/mengxi-ream/read-frog/pull/2616) [`6be51a6`](https://github.com/mengxi-ream/read-frog/commit/6be51a63d512833a196b012807a933539a7583ae) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(popup): stop the store review card from coming back after "Write a review"
+
+- [#2621](https://github.com/mengxi-ream/read-frog/pull/2621) [`af3b7f8`](https://github.com/mengxi-ream/read-frog/commit/af3b7f8c22694bfd7a0031414757027e4870b2c9) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix: send support emails to support@readfrog.app
+
 ## 1.63.1
 
 ### Patch Changes
