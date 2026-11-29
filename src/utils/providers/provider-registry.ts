@@ -5,6 +5,7 @@ import type {
   ProviderSelectorOption,
   SystemProviderSelectorItem,
 } from "@/utils/providers/provider-display"
+import type { YoudaoSelectionProviderRef } from "@/utils/selection-youdao"
 import readFrogLogo from "@/assets/providers/read-frog-provider.png?url&no-inline"
 import { isLLMProviderConfig, isTranslateProviderConfig } from "@/types/config/provider"
 import {
@@ -14,6 +15,7 @@ import {
   getBuiltInAiModelId,
   getBuiltInAiProviderId,
 } from "@/utils/constants/provider-ids"
+import { YOUDAO_SELECTION_PROVIDER_ID } from "@/utils/selection-youdao"
 
 export {
   DEFAULT_BUILT_IN_AI_PROVIDER_ID,
@@ -79,12 +81,18 @@ export type ProviderConfigForCapability<C extends ProviderCapability> =
     ? T
     : never
 
-export type ProviderRefForCapability<C extends ProviderCapability> = ResolvedProviderRef<
-  ProviderConfigForCapability<C>
->
+export type ProviderRefForCapability<C extends ProviderCapability> =
+  | ResolvedProviderRef<ProviderConfigForCapability<C>>
+  | (C extends "selectionTranslation" ? YoudaoSelectionProviderRef : never)
 
 export type CustomActionProviderRef = ProviderRefForCapability<"customAction">
 export type SelectionTranslationProviderRef = ProviderRefForCapability<"selectionTranslation">
+
+const youdaoProvider: YoudaoSelectionProviderRef = {
+  kind: "youdao",
+  id: YOUDAO_SELECTION_PROVIDER_ID,
+  name: "Youdao",
+}
 
 /** The list the extension knows of, when one is at hand: live from status, or the last one stored. */
 export type BuiltInAiModelList = readonly HostedAiModel[] | null | undefined
@@ -221,6 +229,8 @@ export function doesProviderSupportsCapability(
   providerId: string,
   options: { requireEnable?: boolean } = {},
 ): boolean {
+  if (providerId === YOUDAO_SELECTION_PROVIDER_ID) return capability === "selectionTranslation"
+
   const providerConfig = providersConfig.find((provider) => provider.id === providerId)
   if (providerConfig) {
     return (
@@ -245,6 +255,7 @@ export function getProviderIdsForCapability(
     )
     .map((provider) => provider.id)
 
+  if (capability === "selectionTranslation") localIds.push(YOUDAO_SELECTION_PROVIDER_ID)
   return [...localIds, ...getSystemProviderIdsForCapability(capability, options.builtInAiModels)]
 }
 
@@ -268,7 +279,9 @@ export function getSelectableProvidersForCapability(
       provider.enabled && isLocalProviderConfigCompatibleWithCapability(capability, provider),
   )
 
-  return [...systemProviders, ...localProviders]
+  return capability === "selectionTranslation"
+    ? [...systemProviders, ...localProviders, youdaoProvider]
+    : [...systemProviders, ...localProviders]
 }
 
 /**
@@ -282,6 +295,13 @@ export function resolveProviderRefForCapability<C extends ProviderCapability>(
   providerId: string,
   builtInAiModels?: BuiltInAiModelList,
 ): ProviderRefForCapability<C> | null {
+  if (providerId === YOUDAO_SELECTION_PROVIDER_ID) {
+    // The capability check narrows the value, but cannot narrow the generic C.
+    return capability === "selectionTranslation"
+      ? (youdaoProvider as ProviderRefForCapability<C>)
+      : null
+  }
+
   const providerConfig = providersConfig.find((provider) => provider.id === providerId)
   if (providerConfig) {
     if (!isLocalProviderConfigCompatibleWithCapability(capability, providerConfig)) {

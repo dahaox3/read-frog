@@ -5,10 +5,11 @@ import type {
   BackgroundTextStreamSnapshot,
 } from "@/types/background-stream"
 import type { Config } from "@/types/config/config"
+import type { YoudaoDictionaryEntry } from "@/utils/selection-youdao"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { customActionRequestAtom } from "@/components/custom-action/atoms"
 import { TooltipProvider } from "@/components/ui/base-ui/tooltip"
@@ -18,6 +19,7 @@ import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { GOOGLE_TRANSLATE_PROVIDER_ID } from "@/utils/constants/providers"
 import { getBuiltInDictionaryAction } from "@/utils/custom-actions"
 import { prepareTranslationText } from "@/utils/host/translate/text-preparation"
+import { YOUDAO_SELECTION_PROVIDER_ID } from "@/utils/selection-youdao"
 import { onSelectionLookup } from "../../selection-lookups"
 import { buildContextSnapshot, createRangeSnapshot, normalizeSelectedText } from "../../utils"
 import { setSelectionStateAtom } from "../atoms"
@@ -35,6 +37,9 @@ const getOrCreateWebPageContextMock = vi.fn<(...args: any[]) => any>().mockResol
 const getOrGenerateWebPageSummaryMock = vi.fn<(...args: any[]) => any>()
 const toastAddMock = vi.fn<(...args: any[]) => any>()
 const onMessageMock = vi.fn<(...args: any[]) => any>()
+const { sendMessageMock } = vi.hoisted(() => ({
+  sendMessageMock: vi.fn<(name: string, ...args: unknown[]) => Promise<unknown> | undefined>(),
+}))
 const maybeFireNoteSuggestionMock = vi.fn<(...args: any[]) => any>()
 const originalGetSelection = window.getSelection
 const DEFAULT_DICTIONARY_ACTION = getBuiltInDictionaryAction(DEFAULT_CONFIG.selectionToolbar)
@@ -311,23 +316,29 @@ vi.mock("@/components/ui/selection-popover/selection-toolbar-footer-content", ()
     // Skip the hosted system entries so the pick stays aligned with
     // findAlternateLLMProviderId, which predicts from local providers only.
     const nextProvider = providers.find(
-      (provider) =>
-        provider.id !== value && provider.disabled !== true && provider.kind !== "system",
+      (provider) => provider.id !== value && provider.disabled !== true && !provider.kind,
     )
 
     return (
-      <button
-        type="button"
-        aria-label="Change provider"
-        disabled={!nextProvider}
-        onClick={() => {
-          if (nextProvider) {
-            onChange(nextProvider.id)
-          }
-        }}
-      >
-        Change provider
-      </button>
+      <>
+        <button
+          type="button"
+          aria-label="Change provider"
+          disabled={!nextProvider}
+          onClick={() => {
+            if (nextProvider) {
+              onChange(nextProvider.id)
+            }
+          }}
+        >
+          Change provider
+        </button>
+        {providers.some(({ id }) => id === YOUDAO_SELECTION_PROVIDER_ID) && (
+          <button type="button" onClick={() => onChange(YOUDAO_SELECTION_PROVIDER_ID)}>
+            Youdao
+          </button>
+        )}
+      </>
     )
   },
 }))
@@ -336,17 +347,20 @@ vi.mock("../translate-button/translation-content", () => ({
   TranslationContent: ({
     selectionContent,
     translatedText,
+    dictionaryEntry,
     targetLanguage,
     isTranslating,
   }: {
     selectionContent: string | null | undefined
     translatedText: string | undefined
+    dictionaryEntry: YoudaoDictionaryEntry | null
     targetLanguage: string
     isTranslating: boolean
   }) => (
     <div data-testid="translation-content">
       <span data-testid="translation-selection">{selectionContent}</span>
       <span data-testid="translation-result">{translatedText ?? ""}</span>
+      {dictionaryEntry?.ukPhonetic && <span>{dictionaryEntry.ukPhonetic}</span>}
       <span data-testid="translation-language">{targetLanguage}</span>
       <span data-testid="translation-status">{String(isTranslating)}</span>
     </div>
@@ -408,7 +422,7 @@ vi.mock("@/components/ui/base-ui/toast", () => ({
 
 vi.mock("@/utils/message", () => ({
   onMessage: (...args: unknown[]) => onMessageMock(...args),
-  sendMessage: vi.fn<(...args: any[]) => any>(),
+  sendMessage: sendMessageMock,
 }))
 
 function cloneConfig(config: Config): Config {
@@ -677,6 +691,48 @@ describe("selection toolbar requests", () => {
     document.body.innerHTML = ""
     window.getSelection = originalGetSelection
     vi.resetAllMocks()
+  })
+
+  it("switches to Youdao and back using the selection popover's provider menu", async () => {
+    onTestFinished(() => fakeBrowser.storage.local.clear())
+    translateTextCoreMock.mockResolvedValue("machine translation")
+    sendMessageMock.mockImplementation(async (name) => {
+      if (name !== "translateSelectionWithYoudao") return undefined
+      return {
+        kind: "dictionary",
+        entry: {
+          headword: "reason",
+          ukPhonetic: "ˈriːz(ə)n",
+          definitions: ["n. 原因，理由", "v. 推理，推断"],
+          inflections: [],
+        },
+      }
+    })
+
+    const store = createStore()
+    store.set(configAtom, cloneConfig(DEFAULT_CONFIG))
+    setSelectionState(store, { text: "reason" })
+    renderWithProviders(<TranslateButton />, store)
+
+    fireEvent.click(screen.getByRole("button", { name: "action.translation" }))
+    await screen.findByText("machine translation")
+    expect(sendMessageMock).not.toHaveBeenCalledWith(
+      "translateSelectionWithYoudao",
+      expect.anything(),
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "Youdao" }))
+    await screen.findByText("ˈriːz(ə)n")
+    expect(sendMessageMock).toHaveBeenCalledWith("translateSelectionWithYoudao", { text: "reason" })
+    expect(screen.getByTestId("translation-result").textContent).toContain("v. 推理，推断")
+    expect(store.get(configAtom).selectionToolbar.features.translate.providerId).toBe(
+      YOUDAO_SELECTION_PROVIDER_ID,
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "Change provider" }))
+    await screen.findByText("machine translation")
+    expect(screen.queryByText("ˈriːz(ə)n")).toBeNull()
+    expect(translateTextCoreMock).toHaveBeenCalledTimes(2)
   })
 
   it("does not rerun translation on passive config refresh, but reruns when request values change", async () => {

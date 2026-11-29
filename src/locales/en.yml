@@ -658,6 +658,12 @@ options:
     title: Selection Toolbar
     pageDescription: Set which actions appear when you select text, and where the toolbar shows up.
     demoImageAlt: Selection toolbar demo
+    youdao:
+      name: Youdao
+      uk: UK
+      us: US
+      noResult: Youdao did not return a result for this selection.
+      unsupported: Youdao supports English selections with Simplified Chinese as the target language. Choose another provider for other language pairs.
     annotation:
       title: "Word annotation"
       enable:

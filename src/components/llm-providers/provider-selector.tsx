@@ -20,6 +20,7 @@ import {
   getProviderName,
   isProviderSelectorOptionDisabled,
   isSystemProviderSelectorItem,
+  isYoudaoProviderSelectorItem,
 } from "@/utils/providers/provider-display"
 import { cn } from "@/utils/styles/utils"
 import { useTheme } from "../providers/theme-provider"
@@ -66,11 +67,12 @@ export function getProviderSelectorGroups(
 ): ProviderSelectorGroup[] {
   const builtInProviders = providers.filter(isSystemProviderSelectorItem)
   const llmProviders = providers.filter(
-    (provider) => !isSystemProviderSelectorItem(provider) && isLLMProviderConfig(provider),
+    (provider) => !("kind" in provider) && isLLMProviderConfig(provider),
   )
   const pureTranslateProviders = providers.filter(
     (provider) =>
-      !isSystemProviderSelectorItem(provider) && isPureTranslateProviderConfig(provider),
+      isYoudaoProviderSelectorItem(provider) ||
+      (!isSystemProviderSelectorItem(provider) && isPureTranslateProviderConfig(provider)),
   )
 
   // Built-in models lead, then machine translators, then the user's own LLM providers.

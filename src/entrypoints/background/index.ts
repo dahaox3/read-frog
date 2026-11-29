@@ -40,6 +40,7 @@ import { setupNotebasePendingSaveProcessor } from "./notebase-pending-save"
 import { setupPageTranslationHandlers } from "./page-translation"
 import { proxyFetch } from "./proxy-fetch"
 import { setupSelectionToolbarHiddenUntilReload } from "./selection-toolbar-hidden"
+import { translateWithYoudao } from "./selection-youdao"
 import { setupSidePanelMessageHandler } from "./side-panel"
 import { setUpSiteRulesUpdate } from "./site-rules-update"
 import { setupSubtitlesTranslationHandlers } from "./subtitles-translation"
@@ -93,6 +94,7 @@ export default defineBackground({
 
     onMessage("getFreeTranslateProviderId", () => getFreeTranslateProviderId())
     onMessage("claimBuiltInAiAutoPrompt", () => claimBuiltInAiAutoPrompt())
+    onMessage("translateSelectionWithYoudao", ({ data }) => translateWithYoudao(data.text))
 
     onMessage("openPage", async (message) => {
       const { url, active } = message.data

@@ -252,10 +252,10 @@ function useAnnotationController(): AnnotationContextValue {
           inFlight.current.set(record.id, abort)
         },
       })
-        .then(({ output }) => {
+        .then(({ output, dictionaryEntry }) => {
           inFlight.current.delete(record.id)
           if (!controller.registry.get(record.id)) return
-          const gloss = output.trim()
+          const gloss = (dictionaryEntry?.definitions[0] ?? output).trim()
           if (gloss === "") {
             controller.remove(record.id)
             warn("annotation.failed")

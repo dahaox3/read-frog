@@ -6,6 +6,7 @@ import type {
 import type { ProviderConfig } from "@/types/config/provider"
 import type { SerializableProviderRef } from "@/utils/providers/provider-ref"
 import type { ResolvedProviderRef } from "@/utils/providers/provider-registry"
+import type { YoudaoSelectionProviderRef } from "@/utils/selection-youdao"
 import { ANALYTICS_PROVIDER } from "@/types/analytics"
 import { ALL_PROVIDER_TYPES, isLLMProvider, isLLMProviderConfig } from "@/types/config/provider"
 import { isBuiltInAiModelId } from "@/utils/constants/provider-ids"
@@ -48,9 +49,12 @@ function classifyBuiltInAiModel(model: string): FeatureProviderAnalytics {
 }
 
 export function classifyResolvedProvider(
-  provider: ResolvedProviderRef | null | undefined,
+  provider: ResolvedProviderRef | YoudaoSelectionProviderRef | null | undefined,
 ): FeatureProviderAnalytics {
   if (!provider) return UNKNOWN_FEATURE_PROVIDER
+  if (provider.kind === "youdao") {
+    return { provider: ANALYTICS_PROVIDER.YOUDAO, backend_kind: "non_llm" }
+  }
   if (provider.kind === "local") return classifyProviderConfig(provider.config)
   if (isBuiltInAiProviderId(provider.id)) return classifyBuiltInAiModel(provider.model)
   return UNKNOWN_FEATURE_PROVIDER
@@ -94,6 +98,9 @@ export function normalizeFeatureProviderAnalytics(
   }
   if (provider === ANALYTICS_PROVIDER.EDGE_TTS && backendKind === "non_llm") {
     return EDGE_TTS_FEATURE_PROVIDER
+  }
+  if (provider === ANALYTICS_PROVIDER.YOUDAO && backendKind === "non_llm") {
+    return { provider, backend_kind: backendKind }
   }
   if (
     VALID_CANONICAL_PROVIDERS.has(provider) &&

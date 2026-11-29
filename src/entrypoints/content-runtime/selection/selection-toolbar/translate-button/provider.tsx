@@ -4,6 +4,7 @@ import type { ContextMenuSelection } from "../use-selection-open-request"
 import type { SelectionPopoverActions } from "@/components/ui/selection-popover"
 import type { SelectionToolbarInlineError } from "@/components/ui/selection-popover/inline-error"
 import type { ThinkingSnapshot } from "@/types/background-stream"
+import type { YoudaoDictionaryEntry } from "@/utils/selection-youdao"
 import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
 import { useAtomValue, useSetAtom } from "jotai"
 import {
@@ -115,6 +116,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
   const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null)
   const [popoverSessionKey, setPopoverSessionKey] = useState(0)
   const [translatedText, setTranslatedText] = useState<string | undefined>(undefined)
+  const [dictionaryEntry, setDictionaryEntry] = useState<YoudaoDictionaryEntry | null>(null)
   const [thinking, setThinking] = useState<ThinkingSnapshot | null>(null)
   const [error, setError] = useState<SelectionToolbarInlineError | null>(null)
   const [isTranslating, setIsTranslating] = useState(false)
@@ -208,6 +210,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
   const resetTranslationState = useCallback(() => {
     setIsTranslating(false)
     setTranslatedText(undefined)
+    setDictionaryEntry(null)
     setThinking(null)
     setError(null)
   }, [])
@@ -270,15 +273,16 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
         ANALYTICS_FEATURE.SELECTION_TRANSLATION,
         sourceSurface,
       )
-      const providerAnalytics = classifyResolvedProvider(translateRequest.provider)
+      const provider = translateRequest.provider
+      const providerAnalytics = classifyResolvedProvider(provider)
       const target_language = translateRequest.language.targetCode
 
       setIsTranslating(true)
       setTranslatedText(undefined)
+      setDictionaryEntry(null)
       setThinking(null)
       setError(null)
 
-      const provider = translateRequest.provider
       const precheck = checkSelectionTranslateProvider(provider)
       if (precheck || !provider) {
         if (runIdRef.current === runId) {
@@ -299,9 +303,10 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
       }
 
       try {
-        // Hosted and LLM providers stream, thinking first; a pure translate
-        // provider answers in one go.
-        const streams = provider.kind === "system" || isLLMProviderConfig(provider.config)
+        // Hosted and LLM providers stream, thinking first.
+        const streams =
+          provider.kind === "system" ||
+          (provider.kind === "local" && isLLMProviderConfig(provider.config))
         setThinking(streams ? { status: "thinking", text: "" } : null)
 
         const result = await translateSelection({
@@ -323,6 +328,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
         if (runIdRef.current === runId) {
           setThinking(result.thinking)
           setTranslatedText(result.output)
+          setDictionaryEntry(result.dictionaryEntry ?? null)
         }
 
         void trackFeatureUsed({
@@ -604,6 +610,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
             <TranslationContent
               selectionContent={selectionText}
               translatedText={translatedText}
+              dictionaryEntry={dictionaryEntry}
               targetLanguage={translateRequest.language.targetCode}
               isTranslating={isTranslating}
               thinking={thinking}

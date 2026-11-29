@@ -8,6 +8,7 @@ import type {
   SelectionTranslationProviderRef,
   SystemProviderRef,
 } from "@/utils/providers/provider-registry"
+import type { YoudaoDictionaryEntry } from "@/utils/selection-youdao"
 import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
 import { isLLMProviderConfig, isTranslateProviderConfig } from "@/types/config/provider"
 import { classifyProviderConfig, classifyResolvedProvider } from "@/utils/analytics-provider"
@@ -18,11 +19,14 @@ import { trackGlossaryUsed } from "@/utils/glossary/analytics"
 import { translateTextCore } from "@/utils/host/translate/translate-text"
 import { getOrCreateWebPageContext } from "@/utils/host/translate/webpage-context"
 import { getOrGenerateWebPageSummary } from "@/utils/host/translate/webpage-summary"
+import { i18n } from "@/utils/i18n"
+import { sendMessage } from "@/utils/message"
 import { getTranslatePromptFromConfig } from "@/utils/prompts/translate"
 import { resolveModelId } from "@/utils/providers/model-id"
 import { getProviderOptionsWithOverride } from "@/utils/providers/options"
 import { checkProviderAvailability } from "@/utils/providers/provider-ref"
 import { getTopLevelReasoning } from "@/utils/providers/reasoning"
+import { isYoudaoSelection } from "@/utils/selection-youdao"
 
 // The three ways a selection gets translated — hosted Built-in AI, a local
 // LLM, a pure translate provider — shared by the translate button and word
@@ -314,7 +318,29 @@ export async function translateSelection({
   selectionContext?: SelectionPromptContext
   onChunk?: (data: BackgroundTextStreamSnapshot) => void
   registerAbortController: (abortController: AbortController) => void
-}): Promise<{ output: string; thinking: ThinkingSnapshot | null }> {
+}): Promise<{
+  output: string
+  thinking: ThinkingSnapshot | null
+  dictionaryEntry?: YoudaoDictionaryEntry
+}> {
+  if (provider.kind === "youdao") {
+    if (!isYoudaoSelection(preparedText, translateRequest.language)) {
+      throw new Error(i18n.t("options.selectionToolbar.youdao.unsupported"))
+    }
+    const controller = new AbortController()
+    registerAbortController(controller)
+    const result = await sendMessage("translateSelectionWithYoudao", { text: preparedText })
+    controller.signal.throwIfAborted()
+    if (!result) throw new Error(i18n.t("options.selectionToolbar.youdao.noResult"))
+    return result.kind === "dictionary"
+      ? {
+          output: result.entry.definitions.join("\n"),
+          thinking: null,
+          dictionaryEntry: result.entry,
+        }
+      : { output: result.text, thinking: null }
+  }
+
   const handleChunk = onChunk ?? (() => {})
   if (provider.kind === "system") {
     return translateWithHostedTextStream({

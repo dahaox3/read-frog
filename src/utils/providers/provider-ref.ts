@@ -180,9 +180,9 @@ export function canProviderRefGenerateText(
  * hostedAi.status fetch is spent on it. Keep the pair in sync.
  */
 export function canResolvedProviderRefGenerateText(
-  ref: ResolvedProviderRef,
+  ref: ResolvedProviderRef | { kind: "youdao" },
 ): ref is ResolvedProviderRef<LLMProviderConfig> {
-  return ref.kind === "system" || isLLMProviderConfig(ref.config)
+  return ref.kind === "system" || (ref.kind === "local" && isLLMProviderConfig(ref.config))
 }
 
 /**

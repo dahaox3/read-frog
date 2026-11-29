@@ -658,6 +658,12 @@ options:
     title: 选择工具栏
     pageDescription: 设置选中文本时出现哪些操作，以及工具栏在哪些网站显示。
     demoImageAlt: 选择工具栏演示
+    youdao:
+      name: 有道翻译
+      uk: 英
+      us: 美
+      noResult: 有道未返回此选区的翻译或释义。
+      unsupported: 有道支持将英语选区翻译为简体中文。其他语言组合请选择其他供应商。
     annotation:
       title: "划词标注"
       enable:

@@ -1,6 +1,8 @@
+import type { Atom } from "jotai"
 import type { PartialDeep } from "type-fest"
 import type { FeatureKey } from "../constants/feature-providers"
 import type { LLMProviderConfig, ProviderConfig } from "@/types/config/provider"
+import type { ProviderRefForCapability } from "@/utils/providers/provider-registry"
 import { deepmerge } from "deepmerge-ts"
 import { atom } from "jotai"
 import { atomFamily } from "jotai-family"
@@ -10,7 +12,7 @@ import { getProviderConfigById } from "../config/helpers"
 import { FEATURE_PROVIDER_DEFS } from "../constants/feature-providers"
 import { configAtom, configFieldsAtomMap } from "./config"
 
-export const featureProviderRefAtom = atomFamily((featureKey: FeatureKey) =>
+const featureProviderRefAtomFamily = atomFamily((featureKey: FeatureKey) =>
   atom((get) => {
     const config = get(configAtom)
     const def = FEATURE_PROVIDER_DEFS[featureKey]
@@ -18,6 +20,12 @@ export const featureProviderRefAtom = atomFamily((featureKey: FeatureKey) =>
     return resolveProviderRefForCapability(featureKey, config.providersConfig, providerId)
   }),
 )
+
+export function featureProviderRefAtom<C extends FeatureKey>(
+  featureKey: C,
+): Atom<ProviderRefForCapability<C> | null> {
+  return featureProviderRefAtomFamily(featureKey) as Atom<ProviderRefForCapability<C> | null>
+}
 
 // Generic provider config atom family that accepts a name parameter
 export const providerConfigAtom = atomFamily((id: string) =>

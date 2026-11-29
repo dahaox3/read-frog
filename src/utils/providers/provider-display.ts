@@ -1,7 +1,10 @@
 import type { ProviderConfig } from "@/types/config/provider"
 import type { Theme } from "@/types/config/theme"
 import type { HostedAiModelTier, HostedAiUpgradePlan } from "@/utils/hosted-ai/types"
+import type { YoudaoSelectionProviderRef } from "@/utils/selection-youdao"
+import youdaoLogo from "@/assets/providers/youdao.png?url&no-inline"
 import { PROVIDER_ITEMS } from "@/utils/constants/providers"
+import { i18n } from "@/utils/i18n"
 
 /** One Built-in AI model in a provider menu. */
 export interface SystemProviderSelectorItem {
@@ -28,7 +31,16 @@ export interface SystemProviderSelectorItem {
   upgradeTo?: HostedAiUpgradePlan
 }
 
-export type ProviderSelectorOption = ProviderConfig | SystemProviderSelectorItem
+export type ProviderSelectorOption =
+  | ProviderConfig
+  | SystemProviderSelectorItem
+  | YoudaoSelectionProviderRef
+
+export function isYoudaoProviderSelectorItem(
+  provider: ProviderSelectorOption,
+): provider is YoudaoSelectionProviderRef {
+  return "kind" in provider && provider.kind === "youdao"
+}
 
 export function isSystemProviderSelectorItem(
   provider: ProviderSelectorOption,
@@ -37,13 +49,16 @@ export function isSystemProviderSelectorItem(
 }
 
 export function getProviderLogo(provider: ProviderSelectorOption, theme: Theme): string {
+  if (isYoudaoProviderSelectorItem(provider)) return youdaoLogo
   return isSystemProviderSelectorItem(provider)
     ? provider.logo(theme)
     : PROVIDER_ITEMS[provider.provider].logo(theme)
 }
 
 export function getProviderName(provider: ProviderSelectorOption): string {
-  return provider.name
+  return isYoudaoProviderSelectorItem(provider)
+    ? i18n.t("options.selectionToolbar.youdao.name") || provider.name
+    : provider.name
 }
 
 export function isProviderSelectorOptionDisabled(provider: ProviderSelectorOption): boolean {

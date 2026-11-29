@@ -3,6 +3,7 @@ import type { ProvidersConfig } from "@/types/config/provider"
 import type { HostedAiFeature, HostedAiStatus, HostedAiTierStatus } from "@/utils/hosted-ai/types"
 import { findHostedAiModel, getHostedAiModelsFromStatus } from "@/utils/hosted-ai/models"
 import { getHostedAiTierStatus } from "@/utils/hosted-ai/status"
+import { YOUDAO_SELECTION_PROVIDER_ID } from "@/utils/selection-youdao"
 import {
   DEFAULT_BUILT_IN_AI_PROVIDER_ID,
   getBuiltInAiModelId,
@@ -94,7 +95,7 @@ export function isProviderIdPlanWalled(
 }
 
 /**
- * The provider ids this account can run this capability on, signing in if it
+ * The provider ids this account can fall back to, signing in if it
  * has to: the user's own first, then the Built-in AI models not behind a plan,
  * the default model ahead of the rest. Callers that fall back to the first id
  * (a deleted provider's features, language detection's mode switch) then land
@@ -115,7 +116,12 @@ export function getUsableProviderIdsForCapability(
   const usableIds = getProviderIdsForCapability(capability, providersConfig, {
     requireEnable: true,
     builtInAiModels: getHostedAiModelsFromStatus(status),
-  }).filter((providerId) => !isProviderIdPlanWalled(providerId, capability, status))
+  }).filter(
+    (providerId) =>
+      // Youdao handles a specific language pair and must be picked explicitly.
+      providerId !== YOUDAO_SELECTION_PROVIDER_ID &&
+      !isProviderIdPlanWalled(providerId, capability, status),
+  )
 
   const defaultIndex = usableIds.indexOf(DEFAULT_BUILT_IN_AI_PROVIDER_ID)
   const firstBuiltInIndex = usableIds.findIndex((id) => getBuiltInAiModelId(id) !== null)

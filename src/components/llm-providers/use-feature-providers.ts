@@ -53,7 +53,7 @@ export function useFeatureProvider(featureKey: FeatureKey): FeatureProviderBindi
     return candidates.filter(
       (option) =>
         isSystemProviderSelectorItem(option) ||
-        providerSupportsTranslationOnlyMode(option.provider),
+        (!("kind" in option) && providerSupportsTranslationOnlyMode(option.provider)),
     )
   }, [featureKey, providersConfig, builtInAiModels, providerId, hideTranslationOnlyUnsupported])
   const providers = useHostedAiProviderOptions(featureKey, baseProviders)

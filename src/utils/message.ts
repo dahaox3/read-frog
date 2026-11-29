@@ -7,6 +7,7 @@ import type {
   DifficultWordsTabState,
 } from "./difficult-words/types"
 import type { GuideDictionaryNotebaseCompletionInput } from "./guide/dictionary-notebase"
+import type { YoudaoSelectionResult } from "./selection-youdao"
 import type {
   BuiltInAiPromptEvent,
   FeatureUsageContext,
@@ -139,6 +140,7 @@ interface ProtocolMap {
   guideDictionaryNotebaseStateChanged: (data: { completed: boolean }) => void
   completeGuideDictionaryNotebase: (data: GuideDictionaryNotebaseCompletionInput) => void
   // request
+  translateSelectionWithYoudao: (data: { text: string }) => Promise<YoudaoSelectionResult | null>
   enqueueTranslateRequest: (
     data: ProviderRequestRouting & {
       text: string
